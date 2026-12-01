@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Kuis BMP Universitas Terbuka — Pilih Mata Kuliah</title>
+  <link rel="stylesheet" href="shared/quiz-engine.css" />
+</head>
+<body data-accent="blue">
+  <header class="topbar">
+    <div class="container portal-container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">UT</div>
+        <div class="brand-meta">
+          <div class="brand-kicker">Universitas Terbuka • Pemisahan Bank Soal per Mapel</div>
+          <h1 class="brand-title">Portal Kuis &amp; Latihan UAS BMP UT</h1>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill pill-accent" id="total-bank-pill">4 Mapel • 482 Soal</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container portal-container main-shell stack-lg">
+    <section class="portal-hero fade-in">
+      <span class="pill pill-neutral" style="background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.25);color:#fde68a;">
+        Terpisah Rapi per Mata Kuliah
+      </span>
+      <h2>Pilih Mata Kuliah (Mapel) untuk Mulai Latihan</h2>
+      <p>
+        Setiap mata kuliah memiliki berkas bank soal, progres siklus (<em>100% Soal Baru</em> / <em>70% Beda · 30% Sama</em>),
+        riwayat latihan, serta skor terbaik yang tersimpan terpisah sehingga tidak saling bercampur.
+      </p>
+    </section>
+
+    <section class="fade-in">
+      <div class="config-head" style="margin-bottom: 14px;">
+        <div>
+          <h3 class="config-title" style="font-size:1.05rem;">Daftar Mata Kuliah Tersedia</h3>
+          <span class="config-sub">Klik kartu mapel untuk masuk ke ruang kuis khusus mata kuliah tersebut</span>
+        </div>
+        <input
+          type="search"
+          id="portal-search"
+          class="select-input"
+          style="max-width: 300px;"
+          placeholder="Cari kode atau nama mapel..."
+          aria-label="Cari mata kuliah"
+        />
+      </div>
+
+      <div id="subject-grid" class="subject-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Portal Kuis Interaktif BMP Universitas Terbuka • Struktur Terpisah per Mapel (<code>mapel/*.html</code> &amp; <code>mapel/*.js</code>)
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SUBJECTS = [
+        {
+          id: "mkwn4101",
+          code: "MKWN4101",
+          title: "Pendidikan Agama Islam",
+          modulesCount: 9,
+          totalQuestions: 100,
+          color: "#047857",
+          href: "mapel/mkwn4101-pai.html",
+          dataFile: "mapel/mkwn4101-pai.js",
+          desc: "100 soal Tes Formatif Modul 1–9 (Ali Nurdin dkk.) lengkap dengan filter modul, komposisi 100% baru / 70-30, timer, serta pembahasan."
+        },
+        {
+          id: "embs4321",
+          code: "EMBS4321",
+          title: "Sistem Informasi Manajemen",
+          modulesCount: 9,
+          totalQuestions: 190,
+          color: "#2563eb",
+          href: "mapel/embs4321-sim.html",
+          dataFile: "mapel/embs4321-sim.js",
+          desc: "190 soal Tes Formatif Modul 1–9 tentang keunggulan kompetitif, sistem, jaringan, ERP, e-commerce, SDLC, manajemen proyek, dan keamanan informasi."
+        },
+        {
+          id: "mkwn4109",
+          code: "MKWN4109",
+          title: "Pendidikan Kewarganegaraan",
+          modulesCount: 6,
+          totalQuestions: 120,
+          color: "#3730a3",
+          href: "mapel/mkwn4109-pkn.html",
+          dataFile: "mapel/mkwn4109-pkn.js",
+          desc: "120 soal Tes Formatif Modul 1–6 mencakup hakikat PKn, identitas nasional, demokrasi & HAM, konstitusi, wawasan nusantara, dan ketahanan nasional."
+        },
+        {
+          id: "mata4101",
+          code: "MATA4101",
+          title: "Pengantar Matematika",
+          modulesCount: 9,
+          totalQuestions: 72,
+          color: "#0052a5",
+          href: "mapel/mata4101-matematika.html",
+          dataFile: "mapel/mata4101-matematika.js",
+          desc: "72 soal Tes Formatif Modul 1–9 mencakup himpunan, sistem bilangan, logika matematika, bilangan real, relasi, fungsi, kardinalitas, dan pembuktian."
+        }
+      ];
+
+      function readSubjectStorage(id) {
+        try {
+          const raw = localStorage.getItem(`ut_bmp_quiz_${id}_v1`);
+          if (!raw) return { bestScore: null, seenCount: 0, sessionCount: 0 };
+          const parsed = JSON.parse(raw);
+          return {
+            bestScore: typeof parsed.bestScore === "number" ? parsed.bestScore : null,
+            seenCount: Array.isArray(parsed.seenIds) ? parsed.seenIds.length : 0,
+            sessionCount: Number(parsed.sessionCount) || 0
+          };
+        } catch {
+          return { bestScore: null, seenCount: 0, sessionCount: 0 };
+        }
+      }
+
+      const grid = document.getElementById("subject-grid");
+      const searchInput = document.getElementById("portal-search");
+
+      function renderSubjects() {
+        const term = searchInput.value.trim().toLowerCase();
+        const filtered = SUBJECTS.filter((s) => {
+          if (!term) return true;
+          return `${s.code} ${s.title} ${s.desc}`.toLowerCase().includes(term);
+        });
+
+        if (filtered.length === 0) {
+          grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;">Tidak ada mata kuliah yang cocok dengan pencarian.</div>`;
+          return;
+        }
+
+        grid.innerHTML = filtered
+          .map((s) => {
+            const st = readSubjectStorage(s.id);
+            const pct = Math.min(100, Math.round((st.seenCount / s.totalQuestions) * 100));
+            const bestPill =
+              st.bestScore !== null
+                ? `<span class="pill ${st.bestScore >= 80 ? "pill-success" : "pill-warn"}">Terbaik: ${st.bestScore}/100</span>`
+                : `<span class="pill pill-neutral">Belum Dicoba</span>`;
+
+            return `
+              <article class="subject-card">
+                <div>
+                  <div class="subject-head">
+                    <span class="subject-code-tag" style="color:${s.color}">
+                      <span class="subject-dot" style="background:${s.color}"></span>
+                      ${s.code} • ${s.modulesCount} Modul
+                    </span>
+                    ${bestPill}
+                  </div>
+                  <h3>${s.title}</h3>
+                  <p class="subject-desc">${s.desc}</p>
+                </div>
+
+                <div>
+                  <div class="subject-stats">
+                    <div class="subject-stats-row">
+                      <span>Cakupan Siklus: <strong>${st.seenCount}/${s.totalQuestions} soal</strong> (${pct}%)</span>
+                      <span>Sesi: <strong>${st.sessionCount}</strong></span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:${pct}%;background:${s.color}"></div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <span class="config-sub">Data: <code>${s.dataFile}</code></span>
+                    <a href="${s.href}" class="btn btn-primary btn-sm" style="background:${s.color}">
+                      Buka Kuis ${s.code} →
+                    </a>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      searchInput.addEventListener("input", renderSubjects);
+      renderSubjects();
+    })();
+  </script>
+</body>
+</html>
